@@ -29,8 +29,12 @@ export default {
         const key = url.searchParams.get('key')
         const uploadId = url.searchParams.get('uploadId')
         const { parts } = await request.json()
+        const fixedParts = parts.map(p => ({
+          etag: p.etag || p.ETag,
+          partNumber: p.partNumber || p.PartNumber
+        }))
         const mp = env.BUCKET.resumeMultipartUpload(key, uploadId)
-        await mp.complete(parts)
+        await mp.complete(fixedParts)
         return json({ ok: true, key })
       }
       return json({ error: 'not found' }, 404)
