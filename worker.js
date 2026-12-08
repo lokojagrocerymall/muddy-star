@@ -12,7 +12,6 @@ export default {
     const url = new URL(request.url)
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
     try {
-      // --- YOUR OLD UPLOAD CODE - DO NOT TOUCH ---
       if (url.pathname === '/start' && request.method === 'POST') {
         const key = url.searchParams.get('key')
         const mp = await env.BUCKET.createMultipartUpload(key)
@@ -39,8 +38,6 @@ export default {
         await mp.complete(fixedParts)
         return json({ ok: true, key })
       }
-
-      // --- NEW: TRANSCRIBE ONE 30s CHUNK ---
       if (url.pathname === '/transcribe' && request.method === 'POST') {
         const audio = await request.arrayBuffer()
         const result = await env.AI.run("@cf/openai/whisper", {
@@ -48,17 +45,14 @@ export default {
         })
         return json(result)
       }
-
-      // --- NEW: PICK KEY POINTS ---
       if (url.pathname === '/pick' && request.method === 'POST') {
         const { transcript } = await request.json()
-        const prompt = `You are a church video editor. Read this sermon transcript with timestamps. Pick the 5-8 most powerful, self-contained moments that together summarize the whole message. Total duration of all clips together must be 30 seconds to 3 minutes. Each clip must be 10-30 seconds long. Do not pick overlapping clips. Return ONLY valid JSON like this: {"clips":[{"start":72,"end":95,"text":"exact quote","reason":"why this matters"}]} Transcript: ${transcript}`
-        const ai = await env.AI.run("@cf/meta/llama-3.3-70b-instruct", {
+        const prompt = `Pick the 3 most powerful moments. Transcript with timestamps: ${transcript} Return ONLY this JSON, no other words: {"clips":[{"start":0,"end":20,"text":"quote","reason":"why"},{"start":30,"end":50,"text":"quote","reason":"why"},{"start":60,"end":80,"text":"quote","reason":"why"}]} Use real start/end times from the transcript. Each clip 15-25 seconds.`
+        const ai = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
           messages: [{ role: "user", content: prompt }],
         })
         return json(ai)
       }
-
       return json({ error: 'not found' }, 404)
     } catch (e) {
       return json({ error: e.message || String(e) }, 500)
